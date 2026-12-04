@@ -10,5 +10,6 @@
       - keycastr
       - 1password
       - discord
+      - headlamp
     state: present
   tags: ["homebrew", "cask"]
