@@ -5,16 +5,31 @@
     source_key_pub: "./secrets/ssh/id_rsa.pub"
     dest_key: "{{ lookup('env', 'HOME') }}/.ssh/id_rsa"
     dest_key_pub: "{{ lookup('env', 'HOME') }}/.ssh/id_rsa.pub"
+    ssh_lan_cidr: 10.10.0.0/22
     me: "{{ lookup('env', 'USER') }}"
     is_macos: "{{ ansible_facts['os_family'] == 'Darwin' }}"
     is_linux: "{{ ansible_facts['os_family'] != 'Darwin' }}"
     is_arch: "{{ ansible_facts['os_family'] == 'Archlinux' }}"
     is_debian: "{{ ansible_facts['os_family'] == 'Debian' }}"
+    omarchy_run_update: false
+    omarchy_enable_zsh: true
+    omarchy_enable_docker: false
     is_wsl: "{{ lookup('env', 'WSL_DISTRO_NAME') != '' }}"
 
   pre_tasks:
     - name: Gather facts
       ansible.builtin.setup:
+
+    - name: Detect Omarchy
+      ansible.builtin.stat:
+        path: /usr/share/omarchy
+      register: omarchy_directory
+      tags: [always]
+
+    - name: Set Omarchy fact
+      ansible.builtin.set_fact:
+        is_omarchy: "{{ omarchy_directory.stat.isdir | default(false) }}"
+      tags: [always]
 
     - name: Update apt cache (Debian/Ubuntu only)
       become: true
@@ -25,19 +40,19 @@
       when: ansible_facts['os_family'] == 'Debian'
 
   environment:
-    XDG_CONFIG_HOME: "{{ ansible_env.HOME }}/.config"
-    XDG_CACHE_HOME: "{{ ansible_env.HOME }}/.cache"
-    XDG_DATA_HOME: "{{ ansible_env.HOME }}/.local/share"
-    XDG_STATE_HOME: "{{ ansible_env.HOME }}/.local/state"
-    ZDOTDIR: "{{ ansible_env.HOME }}/.config/zsh"
-    ZSH: "{{ ansible_env.HOME }}/.config/zsh/ohmyzsh"
-    CARGO_HOME: "{{ ansible_env.HOME }}/.local/share/cargo"
-    RUSTUP_HOME: "{{ ansible_env.HOME }}/.local/share/rustup"
-    BUN_INSTALL: "{{ ansible_env.HOME }}/.local/share/bun"
-    GOPATH: "{{ ansible_env.HOME }}/.local/share/go"
-    DOCKER_CONFIG: "{{ ansible_env.HOME }}/.config/docker"
-    ANSIBLE_HOME: "{{ ansible_env.HOME }}/.local/share/ansible"
-    GNUPGHOME: "{{ ansible_env.HOME }}/.local/share/gnupg"
+    XDG_CONFIG_HOME: "{{ lookup('env', 'HOME') }}/.config"
+    XDG_CACHE_HOME: "{{ lookup('env', 'HOME') }}/.cache"
+    XDG_DATA_HOME: "{{ lookup('env', 'HOME') }}/.local/share"
+    XDG_STATE_HOME: "{{ lookup('env', 'HOME') }}/.local/state"
+    ZDOTDIR: "{{ lookup('env', 'HOME') }}/.config/zsh"
+    ZSH: "{{ lookup('env', 'HOME') }}/.config/zsh/ohmyzsh"
+    CARGO_HOME: "{{ lookup('env', 'HOME') }}/.local/share/cargo"
+    RUSTUP_HOME: "{{ lookup('env', 'HOME') }}/.local/share/rustup"
+    BUN_INSTALL: "{{ lookup('env', 'HOME') }}/.local/share/bun"
+    GOPATH: "{{ lookup('env', 'HOME') }}/.local/share/go"
+    DOCKER_CONFIG: "{{ lookup('env', 'HOME') }}/.config/docker"
+    ANSIBLE_HOME: "{{ lookup('env', 'HOME') }}/.local/share/ansible"
+    GNUPGHOME: "{{ lookup('env', 'HOME') }}/.local/share/gnupg"
 
   roles:
     # package managers — mutually exclusive by OS family

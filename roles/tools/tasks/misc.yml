@@ -31,6 +31,6 @@
   args:
     chdir: /opt/catppuccin/glamour/
   environment:
-    PATH: "{{ ansible_env.HOME }}/.local/bin:/usr/bin:/usr/local/bin:{{ ansible_env.PATH }}"
+    PATH: "{{ ansible_facts['env']['HOME'] }}/.local/bin:/usr/bin:/usr/local/bin:{{ ansible_facts['env']['PATH'] }}"
   when: ansible_facts['os_family'] != 'Darwin'
   tags: ["core", "tool"]

@@ -12,25 +12,29 @@
   become: true
   ansible.builtin.shell: chsh --shell $(which zsh) {{ me }}
   changed_when: true
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and (not (is_omarchy | bool) or (omarchy_enable_zsh | bool))
   tags: *tags_for_zsh_tasks
 
 - name: Configure global zshenv
   become: true
   ansible.builtin.blockinfile:
     block: "{{ lookup('template', 'etc_zshenv.j2') }}"
+    create: "{{ true if is_arch | bool else omit }}"
     dest: "{{ '/etc/zshenv' if ansible_facts['os_family'] == 'Darwin' else '/etc/zsh/zshenv' }}"
     marker: "# {mark} ANSIBLE MANAGED"
+  when: not (is_omarchy | bool) or (omarchy_enable_zsh | bool)
   tags: *tags_for_zsh_tasks
 
 - name: Check that oh-my-zsh exists
   ansible.builtin.stat:
-    path: "{{ ansible_env.HOME }}/.config/zsh/ohmyzsh"
+    path: "{{ ansible_facts['env']['HOME'] }}/.config/zsh/ohmyzsh"
   register: oh_my_stats
   tags: *tags_for_zsh_tasks
 
 - name: Oh-My-Zsh
   ansible.builtin.shell: bash -c "$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)" "" --unattended
+  environment:
+    KEEP_ZSHRC: "yes"
   changed_when: true
   when: not oh_my_stats.stat.exists
   tags: *tags_for_zsh_tasks
@@ -60,11 +64,11 @@
   tags: *tags_for_zsh_tasks
 
 # macOS: starship via Homebrew (formulae.yml)
-- name: Install Starship (Linux)
+- name: Install Starship (non-Arch Linux)
   become: true
   ansible.builtin.shell: |
     set -o pipefail;
     curl -sS https://starship.rs/install.sh | sh -s -- -y
   changed_when: true
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: is_linux | bool and not (is_arch | bool)
   tags: *tags_for_zsh_tasks

@@ -6,5 +6,13 @@
     curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh \
       | sh -s -- -b /usr/local/bin
   changed_when: true
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: ["dev", "go", "golangci-lint"]
+
+- name: Install golangci-lint on Arch
+  become: true
+  community.general.pacman:
+    name: golangci-lint
+    state: present
+  when: is_arch | bool
+  tags: ["dev", "golangci-lint"]

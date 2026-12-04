@@ -6,7 +6,7 @@
     body_format: json
     return_content: true
   register: terragrunt_release
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: &tg_tags ["dev", "terragrunt"]
 
 - name: Download terragrunt binary
@@ -17,5 +17,13 @@
     url: "https://github.com/gruntwork-io/terragrunt/releases/download/{{ terragrunt_release.json.tag_name }}/terragrunt_linux_{{ arch }}"
     dest: /usr/local/bin/terragrunt
     mode: "0755"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *tg_tags
+
+- name: Install terragrunt on Arch
+  become: true
+  community.general.pacman:
+    name: terragrunt
+    state: present
+  when: is_arch | bool
+  tags: ["dev", "terragrunt"]

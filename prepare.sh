@@ -24,21 +24,20 @@ elif [[ "$OS" == "Linux" ]]; then
     sudo apt -qqq -o Dpkg::Use-Pty=0 upgrade -y
     sudo apt -qqq -o Dpkg::Use-Pty=0 install git software-properties-common python3-full python-is-python3 python3-pip -y
 
+    echo "==> Installing Ansible via pipx"
+    sudo python3 -m pip install pipx --break-system-packages
+    sudo pipx ensurepath --global
+    pipx ensurepath
+    pipx --global install --include-deps ansible
+
   elif command -v pacman >/dev/null 2>&1; then
     echo "==> Arch detected"
-    sudo pacman -Syu --noconfirm
-    sudo pacman -S --noconfirm git python python-pip
+    sudo pacman -S --needed --noconfirm git python ansible
 
   else
     echo "ERROR: unsupported Linux package manager" >&2
     exit 1
   fi
-
-  echo "==> Installing Ansible via pipx"
-  sudo python3 -m pip install pipx --break-system-packages
-  sudo pipx ensurepath --global
-  pipx ensurepath
-  pipx --global install --include-deps ansible
 
 else
   echo "ERROR: unsupported OS: $OS" >&2

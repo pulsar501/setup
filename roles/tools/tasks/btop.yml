@@ -5,13 +5,13 @@
     method: GET
   register: response
   tags: &btop_tags [ "btop", "core" ]
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
 
 - name: Set latest btop version
   ansible.builtin.set_fact:
     btop_version: "{{ response.url | regex_search('v[0-9]+.[0-9]+.[0-9]+') }}"
   tags: *btop_tags
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
 
 - name: Set btop architecture
   vars:
@@ -22,7 +22,7 @@
   ansible.builtin.set_fact:
     btop_arch: "{{ arch_map[ansible_architecture] | default(ansible_architecture) }}"
   tags: *btop_tags
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
 
 - name: Download btop
   ansible.builtin.get_url:
@@ -31,7 +31,7 @@
     mode: "0755"
     force: true
   tags: *btop_tags
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
 
 - name: Unpack btop
   ansible.builtin.unarchive:
@@ -39,7 +39,7 @@
     dest: /opt/
     mode: "0755"
   tags: *btop_tags
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
 
 - name: Install btop (Linux)
   ansible.builtin.make:
@@ -47,7 +47,7 @@
     target: install
   become: true
   tags: *btop_tags
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
 
 - name: Set suid bit for btop (Linux)
   ansible.builtin.make:
@@ -55,7 +55,7 @@
     target: setuid
   become: true
   tags: *btop_tags
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
 
 - name: Install btop (macOS via Homebrew)
   community.general.homebrew:

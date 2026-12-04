@@ -23,6 +23,7 @@
   community.general.homebrew:
     name:
       - starship
+      - atuin  # docs: brew install atuin; shell hook and profiles come from the dotfiles
       - btop
       - neovim
       - rustup

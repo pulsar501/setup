@@ -57,8 +57,8 @@
   ansible.builtin.shell: go install {{ item }}
   changed_when: true
   environment:
-    PATH: "/usr/local/go/bin:/usr/bin:{{ ansible_env.PATH }}"
-    GOPATH: "{{ ansible_env.HOME }}/.local/share/go"
+    PATH: "/usr/local/go/bin:/usr/bin:{{ ansible_facts['env']['PATH'] }}"
+    GOPATH: "{{ ansible_facts['env']['HOME'] }}/.local/share/go"
   loop:
     - github.com/charmbracelet/glow@latest
     - github.com/charmbracelet/gum@latest
@@ -70,8 +70,8 @@
   ansible.builtin.shell: go install {{ item }}
   changed_when: true
   environment:
-    PATH: "/usr/local/go/bin:/usr/bin:/opt/homebrew/bin:{{ ansible_env.PATH }}"
-    GOPATH: "{{ ansible_env.HOME }}/.local/share/go"
+    PATH: "/usr/local/go/bin:/usr/bin:/opt/homebrew/bin:{{ ansible_facts['env']['PATH'] }}"
+    GOPATH: "{{ ansible_facts['env']['HOME'] }}/.local/share/go"
   loop:
     - github.com/incu6us/goimports-reviser/v3@latest
     - mvdan.cc/gofumpt@latest
@@ -83,7 +83,7 @@
   ansible.builtin.shell: go install github.com/jesseduffield/lazydocker@latest
   changed_when: true
   environment:
-    PATH: "/usr/local/go/bin:/usr/bin:{{ ansible_env.PATH }}"
-    GOPATH: "{{ ansible_env.HOME }}/.local/share/go"
+    PATH: "/usr/local/go/bin:/usr/bin:{{ ansible_facts['env']['PATH'] }}"
+    GOPATH: "{{ ansible_facts['env']['HOME'] }}/.local/share/go"
   when: ansible_facts['os_family'] != 'Darwin'
   tags: ["go", "dev"]
