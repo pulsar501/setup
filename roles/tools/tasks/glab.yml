@@ -5,7 +5,7 @@
     url: https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/releases
     return_content: true
   register: glab_releases
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: &glab_tags ["dev", "glab"]
 
 - name: Set glab version and platform facts
@@ -21,7 +21,7 @@
     glab_version: "{{ (glab_releases.json | first).name }}"
     glab_arch: "{{ arch_map[ansible_architecture] | default(ansible_architecture) }}"
     glab_os: "{{ os_map[ansible_facts['os_family']] | default('linux') }}"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *glab_tags
 
 - name: Get glab checksums
@@ -29,7 +29,7 @@
     url: "https://gitlab.com/gitlab-org/cli/-/releases/{{ glab_version }}/downloads/checksums.txt"
     return_content: true
   register: glab_checksums
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *glab_tags
 
 - name: Set glab checksum
@@ -37,7 +37,7 @@
     glab_checksum: "{{ item.split(' ')[0] }}"
   loop: "{{ glab_checksums.content.split('\n') }}"
   when:
-    - ansible_facts['os_family'] != 'Darwin'
+    - ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
     - >-
       'glab_' + (glab_version | regex_replace('^v', '')) + '_' + glab_os + '_' + glab_arch + '.tar.gz'
       in item
@@ -49,7 +49,7 @@
     url: "https://gitlab.com/gitlab-org/cli/-/releases/{{ glab_version }}/downloads/glab_{{ glab_version | regex_replace('^v', '') }}_{{ glab_os }}_{{ glab_arch }}.tar.gz"
     dest: /tmp/glab.tar.gz
     checksum: "sha256:{{ glab_checksum }}"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *glab_tags
 
 - name: Unpack glab binary
@@ -60,12 +60,20 @@
     extra_opts: ["bin/glab", "--strip-components=1"]
     remote_src: true
     mode: "0755"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *glab_tags
 
 - name: Remove glab install archive
   ansible.builtin.file:
     path: /tmp/glab.tar.gz
     state: absent
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *glab_tags
+
+- name: Install glab on Arch
+  become: true
+  community.general.pacman:
+    name: glab
+    state: present
+  when: is_arch | bool
+  tags: ["dev", "glab"]

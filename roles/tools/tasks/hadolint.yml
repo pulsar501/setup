@@ -6,7 +6,7 @@
     body_format: json
     return_content: true
   register: hadolint_release
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: &hadolint_tags ["dev", "hadolint"]
 
 - name: Download hadolint binary
@@ -17,5 +17,5 @@
     url: "https://github.com/hadolint/hadolint/releases/download/{{ hadolint_release.json.tag_name }}/hadolint-Linux-{{ arch }}"
     dest: /usr/local/bin/hadolint
     mode: "0755"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *hadolint_tags

@@ -5,7 +5,7 @@
     url: https://dl.k8s.io/release/stable.txt
     return_content: true
   register: kubectl_version
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: &kubectl_tags ["dev", "kubectl"]
 
 - name: Get kubectl binary checksum
@@ -15,7 +15,7 @@
     url: "https://dl.k8s.io/release/{{ kubectl_version.content }}/bin/linux/{{ arch }}/kubectl.sha256"
     return_content: true
   register: kubectl_checksum
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *kubectl_tags
 
 - name: Download kubectl binary
@@ -27,5 +27,13 @@
     dest: /usr/local/bin/kubectl
     checksum: "sha256:{{ kubectl_checksum.content }}"
     mode: "0755"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *kubectl_tags
+
+- name: Install kubectl on Arch
+  become: true
+  community.general.pacman:
+    name: kubectl
+    state: present
+  when: is_arch | bool
+  tags: ["dev", "k8s", "kubectl"]

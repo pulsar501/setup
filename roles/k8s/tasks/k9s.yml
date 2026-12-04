@@ -6,7 +6,7 @@
     body_format: json
     return_content: true
   register: k9s_release
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: &k9s_tags ["dev", "k9s"]
 
 - name: Download k9s archive
@@ -16,7 +16,7 @@
     url: "https://github.com/derailed/k9s/releases/download/{{ k9s_release.json.tag_name }}/k9s_Linux_{{ arch }}.tar.gz"
     dest: /tmp/k9s.tar.gz
     mode: "0644"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *k9s_tags
 
 - name: Unpack k9s binary
@@ -27,12 +27,20 @@
     extra_opts: ["k9s"]
     remote_src: true
     mode: "0755"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *k9s_tags
 
 - name: Remove k9s archive
   ansible.builtin.file:
     path: /tmp/k9s.tar.gz
     state: absent
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *k9s_tags
+
+- name: Install k9s on Arch
+  become: true
+  community.general.pacman:
+    name: k9s
+    state: present
+  when: is_arch | bool
+  tags: ["dev", "k8s", "k9s"]

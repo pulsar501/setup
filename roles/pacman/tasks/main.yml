@@ -4,6 +4,16 @@
   community.general.pacman:
     update_cache: true
     upgrade: true
+  when: not (is_omarchy | bool)
+  tags: ["pacman", "core"]
+
+- name: Update Omarchy
+  ansible.builtin.command: omarchy-update -y
+  become: false
+  changed_when: true
+  when:
+    - is_omarchy | bool
+    - omarchy_run_update | bool
   tags: ["pacman", "core"]
 
 - name: Install core packages
@@ -13,14 +23,17 @@
       - curl
       - wget
       - git
+      - git-lfs
+      - openssh
       - tmux
       - jq
+      - go-yq
       - gnupg
       - stow
+      - entr
       - unzip
       - zip
       - nmap
-      - python-httpie
       - yamllint
       - xdg-utils
       - base-devel
@@ -29,56 +42,89 @@
       - fontconfig
       - libtool
       - imagemagick
-      - neovim
       - rustup
       - go
       - zsh
+      - starship
       - luarocks
       - skopeo
       - podman
       - lua-language-server
       - uv
+      - direnv
+      - atuin
+      - speedtest-cli
+      - luacheck
+      - vault
+      - gleam
     state: present
   tags: ["pacman", "core"]
 
-- name: Check if yay is installed
-  ansible.builtin.command: which yay
-  register: yay_check
-  changed_when: false
-  failed_when: false
-
-- name: Clone yay from AUR
-  ansible.builtin.git:
-    repo: https://aur.archlinux.org/yay.git
-    dest: /tmp/yay
-    force: true
-  become: false
-  when: yay_check.rc != 0
-
-- name: Build and install yay
-  # makepkg must not run as root
-  ansible.builtin.shell: cd /tmp/yay && makepkg -si --noconfirm
-  become: false
-  when: yay_check.rc != 0
+- name: Install 1Password on Omarchy
+  become: true
+  community.general.pacman:
+    name:
+      - 1password
+      - 1password-cli
+    state: present
+  when: is_omarchy | bool
   tags: ["pacman", "core"]
 
-- name: Install AUR packages
-  ansible.builtin.shell: yay -S --noconfirm --needed {{ item }}
-  become: false
-  changed_when: true
-  loop:
-    - yq            # YAML processor (mikefarah/yq)
-    - speedtest-cli # speed test
-    - luacheck      # Lua linter
-    - vault-bin     # HashiCorp Vault
-    - 1password-cli # 1Password CLI
-    - xdg-ninja     # XDG compliance checker (localhost.yml handles Debian)
-    - gleam-bin     # Gleam language (includes erlang dep)
+- name: Install HTTPie
+  become: true
+  community.general.pacman:
+    name: python-httpie
+    state: present
+  when: not (is_omarchy | bool)
+  tags: ["pacman", "core"]
+
+- name: Install neovim
+  become: true
+  community.general.pacman:
+    name: neovim
+    state: present
+  when: not (is_omarchy | bool)
+  tags: ["pacman", "core"]
+
+- name: Install Docker
+  become: true
+  community.general.pacman:
+    name: docker
+    state: present
+  when: omarchy_enable_docker | bool
+  tags: ["pacman", "core"]
+
+- name: Add user to docker group
+  become: true
+  ansible.builtin.user:
+    name: "{{ me }}"
+    groups: docker
+    append: true
+  when: omarchy_enable_docker | bool
+  tags: ["pacman", "core"]
+
+- name: Check AUR packages
+  vars:
+    aur_packages:
+      - hadolint
+      - xdg-ninja
+      - mcp-grafana-bin
+  ansible.builtin.command: pacman -Qi {{ item }}
+  register: aur_checks
+  changed_when: false
+  failed_when: false
+  loop: >-
+    {{ aur_packages
+       + (['wslu'] if is_wsl | bool else [])
+       + ([] if is_omarchy | bool else ['1password', '1password-cli']) }}
   tags: ["pacman", "aur"]
 
-- name: Install wslu (WSL utilities for Arch WSL)
-  ansible.builtin.shell: yay -S --noconfirm --needed wslu
-  become: false
-  changed_when: true
-  when: lookup('env', 'WSL_DISTRO_NAME') != ''
-  tags: ["pacman", "aur", "wsl"]
+- name: Report missing AUR packages
+  vars:
+    missing_aur_packages: "{{ aur_checks.results | rejectattr('rc', 'equalto', 0) | map(attribute='item') | list }}"
+  ansible.builtin.debug:
+    msg:
+      - "Missing AUR packages: {{ missing_aur_packages | join(', ') }}"
+      - "yay -S --needed {{ missing_aur_packages | join(' ') }}"
+  when: missing_aur_packages | length > 0
+  tags: ["pacman", "aur"]

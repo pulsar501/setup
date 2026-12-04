@@ -6,7 +6,7 @@
     body_format: json
     return_content: true
   register: helm_release
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: &helm_tags ["dev", "helm"]
 
 - name: Get helm binary checksum
@@ -16,7 +16,7 @@
     url: https://get.helm.sh/helm-{{ helm_release.json.tag_name }}-linux-{{ arch }}.tar.gz.sha256sum
     return_content: true
   register: helm_checksum
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *helm_tags
 
 - name: Download helm archive
@@ -28,7 +28,7 @@
     url: https://get.helm.sh/helm-{{ helm_release.json.tag_name }}-linux-{{ arch }}.tar.gz
     dest: /tmp/helm.tar.gz
     checksum: "sha256:{{ checksum[0] }}"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *helm_tags
 
 - name: Unpack helm binary
@@ -42,7 +42,7 @@
       - "linux-{{ arch }}/helm"
       - --strip-components=1
     mode: "0755"
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *helm_tags
 
 - name: Remove helm install archive
@@ -50,5 +50,13 @@
   ansible.builtin.file:
     path: /tmp/helm.tar.gz
     state: absent
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
   tags: *helm_tags
+
+- name: Install helm on Arch
+  become: true
+  community.general.pacman:
+    name: helm
+    state: present
+  when: is_arch | bool
+  tags: ["dev", "k8s", "helm"]

@@ -2,8 +2,10 @@
 - include_tasks: btop.yml
   tags: ["core", "tool"]
 - include_tasks: misc.yml
+  when: not (is_omarchy | bool)
   tags: ["core", "tool"]
 - include_tasks: entr.yml
+  when: not (is_arch | bool) and not (is_omarchy | bool)
   tags: ["dev", "tool"]
 - include_tasks: uv.yml
   tags: ["dev", "uv"]

@@ -5,18 +5,18 @@
       {{ lookup('env', 'USER') }}
       {{ lookup('env', 'HOST') }}
       {{ lookup('env', 'HOME') }}
-      {{ ansible_env.SESS_VAR }}
+      {{ ansible_facts['env']['SESS_VAR'] }}
   tags: [ "debu2g" ]
 - name: Ansible_user
   ansible.builtin.debug:
     msg: |
-      {{ ansible_env.HOME }}
+      {{ ansible_facts['env']['HOME'] }}
       {{ ansible_architecture }}
   tags: [ "debug" ]
 
 - name: DEBUG arch
   ansible.builtin.debug:
-    var: ansible_env
+    var: ansible_facts['env']
   tags: ["local"]
 - name: DEBUG arch
   ansible.builtin.debug:

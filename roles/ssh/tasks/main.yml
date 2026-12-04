@@ -1,10 +1,10 @@
 ---
 - name: Ensure directory
   ansible.builtin.file:
-    path: "{{ ansible_env.HOME }}/.ssh"
+    path: "{{ ansible_facts['env']['HOME'] }}/.ssh"
     state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
+    owner: "{{ ansible_user | default(me) }}"
+    group: "{{ ansible_user | default(me) }}"
     mode: "0700"
   tags:
     - ssh
@@ -15,6 +15,18 @@
     dest: "{{ dest_key_pub }}"
     src: "{{ source_key_pub }}"
     mode: "0644"
+  when: not (is_omarchy | bool)
+  tags:
+    - ssh
+    - dev
+
+- name: Authorize the shared SSH public key
+  ansible.posix.authorized_key:
+    user: "{{ ansible_user | default(me) }}"
+    key: "{{ lookup('file', source_key_pub) }}"
+    manage_dir: false
+    exclusive: false
+  when: not (is_omarchy | bool)
   tags:
     - ssh
     - dev
@@ -24,9 +36,27 @@
     dest: "{{ dest_key }}"
     src: "{{ source_key }}"
     mode: "0600"
+  when: not (is_omarchy | bool)
   tags:
     - ssh
     - dev
+
+- name: Install OpenSSH server on Debian
+  become: true
+  ansible.builtin.apt:
+    name: openssh-server
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: [ssh]
+
+- name: Enable and start SSH on Debian
+  become: true
+  ansible.builtin.service:
+    name: ssh
+    enabled: true
+    state: started
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: [ssh]
 
 - name: Suppress last login line in SSH banner
   become: true
@@ -35,7 +65,9 @@
     regexp: '^#?PrintLastLog'
     line: 'PrintLastLog no'
   register: sshd_config_changed
-  when: is_debian | bool
+  when:
+    - not (is_omarchy | bool)
+    - is_debian | bool
   tags: [ssh]
 
 - name: Restart ssh after config change
@@ -43,13 +75,24 @@
   ansible.builtin.service:
     name: ssh
     state: restarted
-  when: is_debian | bool and sshd_config_changed.changed
+  when:
+    - not (is_omarchy | bool)
+    - is_debian | bool and sshd_config_changed.changed
   tags: [ssh]
 
 - name: Set git known_hosts
   ansible.builtin.shell: |
     ssh-keyscan -H github.com >> ~/.ssh/known_hosts
     ssh-keyscan -H gitlab.com >> ~/.ssh/known_hosts
+  when: not (is_omarchy | bool)
   tags:
     - ssh
     - dev
+
+- name: Configure SSH on Omarchy
+  ansible.builtin.include_tasks:
+    file: omarchy.yml
+    apply:
+      tags: [ssh, dev]
+  when: is_omarchy | bool
+  tags: [ssh, dev]

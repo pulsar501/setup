@@ -5,5 +5,13 @@
   ansible.builtin.shell: |
     curl -s https://fluxcd.io/install.sh | bash
   changed_when: true
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_arch | bool)
+  tags: ["dev", "k8s", "flux"]
+
+- name: Install flux on Arch
+  become: true
+  community.general.pacman:
+    name: fluxcd
+    state: present
+  when: is_arch | bool
   tags: ["dev", "k8s", "flux"]

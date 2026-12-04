@@ -11,13 +11,13 @@
   when: ansible_facts['os_family'] == 'Archlinux'
   tags: ["node", "dev"]
 
-- name: Install deno and bun (Arch AUR)
-  ansible.builtin.shell: yay -S --noconfirm --needed {{ item }}
-  become: false
-  changed_when: true
-  loop:
-    - deno-bin
-    - bun-bin
+- name: Install deno and bun (Arch)
+  become: true
+  community.general.pacman:
+    name:
+      - deno
+      - bun
+    state: present
   when: ansible_facts['os_family'] == 'Archlinux'
   tags: ["node", "dev"]
 
@@ -40,23 +40,23 @@
 - name: Install deno (Debian)
   ansible.builtin.shell: curl -fsSL https://deno.land/install.sh | sh
   args:
-    creates: "{{ ansible_env.HOME }}/.local/bin/deno"
+    creates: "{{ ansible_facts['env']['HOME'] }}/.local/bin/deno"
   environment:
-    DENO_INSTALL: "{{ ansible_env.HOME }}/.local"
+    DENO_INSTALL: "{{ ansible_facts['env']['HOME'] }}/.local"
   when: ansible_facts['os_family'] == 'Debian'
   tags: ["node", "dev"]
 
 - name: Install bun (Debian)
   ansible.builtin.shell: curl -fsSL https://bun.sh/install | bash
   args:
-    creates: "{{ ansible_env.HOME }}/.local/share/bun/bin/bun"
+    creates: "{{ ansible_facts['env']['HOME'] }}/.local/share/bun/bin/bun"
   environment:
-    BUN_INSTALL: "{{ ansible_env.HOME }}/.local/share/bun"
+    BUN_INSTALL: "{{ ansible_facts['env']['HOME'] }}/.local/share/bun"
   when: ansible_facts['os_family'] == 'Debian'
   tags: ["node", "dev"]
 
 - name: Install pnpm globally (Linux)
   ansible.builtin.shell: npm install -g pnpm
   changed_when: true
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_omarchy | bool)
   tags: ["node", "dev"]

@@ -42,5 +42,5 @@
 
 - name: Remove ~/snap directory
   ansible.builtin.file:
-    path: "{{ ansible_env.HOME }}/snap"
+    path: "{{ ansible_facts['env']['HOME'] }}/snap"
     state: absent

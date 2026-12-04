@@ -26,9 +26,9 @@
 
 - name: Install core CLI tools via cargo (Linux)
   # macOS: Homebrew pre-compiled bottles (formulae.yml). Linux only.
-  ansible.builtin.shell: $CARGO_HOME/bin/cargo install {{ item }}
+  ansible.builtin.shell: "{{ 'cargo' if is_arch | bool else '$CARGO_HOME/bin/cargo' }} install {{ item }}"
   changed_when: true
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_omarchy | bool)
   loop:
     - eza        # ls
     - bat        # cat / less
@@ -37,17 +37,25 @@
     - starship   # prompt
   tags: ["core", "update", "rust"]
 
+- name: Install additional core CLI tools (Omarchy)
+  become: true
+  community.general.pacman:
+    name: eva
+    state: present
+  when: is_omarchy | bool
+  tags: ["core", "update", "rust"]
+
 - name: Rebuild bat theme cache
-  ansible.builtin.command: $CARGO_HOME/bin/bat cache --build
+  ansible.builtin.command: "{{ '/usr/bin/bat' if is_omarchy | bool else '$CARGO_HOME/bin/bat' }} cache --build"
   when: ansible_facts['os_family'] != 'Darwin'
   changed_when: true
   tags: ["core", "update", "rust", "bat"]
 
 - name: Install dev CLI tools via cargo (Linux)
   # macOS: Homebrew pre-compiled bottles (formulae.yml). Linux only.
-  ansible.builtin.shell: $CARGO_HOME/bin/cargo install {{ item }}
+  ansible.builtin.shell: "{{ 'cargo' if is_arch | bool else '$CARGO_HOME/bin/cargo' }} install {{ item }}"
   changed_when: true
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_omarchy | bool)
   loop:
     - ripgrep    # grep
     - fd-find    # find
@@ -61,11 +69,46 @@
     - tokei      # code stats
   tags: ["dev", "update", "rust"]
 
+- name: Install additional dev CLI tools (Omarchy)
+  become: true
+  community.general.pacman:
+    name:
+      - dust
+      - sd
+      - procs
+      - bandwhich
+      - hyperfine
+      - git-delta
+      - tokei
+    state: present
+  when: is_omarchy | bool
+  tags: ["dev", "update", "rust"]
+
+- name: Install atuin via cargo (Debian)
+  # https://docs.atuin.sh/latest/guide/installation/#installing-the-binary
+  # Arch: pacman -S atuin (pacman role). macOS: brew install atuin (homebrew formulae.yml).
+  # Debian has no package, so use the documented cargo method (needs a recent
+  # stable Rust from rustup, installed above). Not the install script: it runs
+  # `atuin setup`, which would hook the shell and import history. The zsh hook
+  # and per-profile config come from the dotfiles.
+  ansible.builtin.shell: $CARGO_HOME/bin/cargo install atuin --locked
+  changed_when: true
+  when: ansible_facts['os_family'] == 'Debian'
+  tags: ["core", "update", "rust", "atuin"]
+
 - name: Install neovim tooling via cargo (Linux)
   # macOS: stylua via Homebrew. Linux only.
-  ansible.builtin.shell: $CARGO_HOME/bin/cargo install {{ item }}
+  ansible.builtin.shell: "{{ 'cargo' if is_arch | bool else '$CARGO_HOME/bin/cargo' }} install {{ item }}"
   changed_when: true
-  when: ansible_facts['os_family'] != 'Darwin'
+  when: ansible_facts['os_family'] != 'Darwin' and not (is_omarchy | bool)
   loop:
     - stylua
+  tags: ["dev", "neovim", "rust"]
+
+- name: Install neovim tooling via pacman (Omarchy)
+  become: true
+  community.general.pacman:
+    name: stylua
+    state: present
+  when: is_omarchy | bool
   tags: ["dev", "neovim", "rust"]

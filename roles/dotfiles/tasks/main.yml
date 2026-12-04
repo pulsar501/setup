@@ -1,19 +1,105 @@
 ---
+- name: Check GitLab SSH authentication
+  ansible.builtin.command: ssh -T -o BatchMode=yes -o ConnectTimeout=5 git@gitlab.com
+  register: dotfiles_gitlab_ssh
+  check_mode: false
+  changed_when: false
+  failed_when: false
+
 - name: Get dotfiles repo
   ansible.builtin.git:
-    repo: git@github.com:ppfenning92/dotfiles.git
-    dest: "{{ ansible_env.HOME }}/.dotfiles"
-    recursive: true
+    repo: >-
+      {{ 'git@gitlab.com:ptrck-sh/dotfiles.git'
+         if 'Welcome to GitLab' in (dotfiles_gitlab_ssh.stdout | default(''))
+         or 'Welcome to GitLab' in (dotfiles_gitlab_ssh.stderr | default(''))
+         else 'https://gitlab.com/ptrck-sh/dotfiles.git' }}
+    dest: "{{ ansible_facts['env']['HOME'] }}/.dotfiles"
+    recursive: "{{ not (is_omarchy | bool) }}"
     update: true
     force: true
 
 - name: Remove default .bashrc
   ansible.builtin.file:
-    path: "{{ ansible_env.HOME }}/.bashrc"
+    path: "{{ ansible_facts['env']['HOME'] }}/.bashrc"
     state: absent
+  when: not (is_omarchy | bool)
 
-- name: Stow
-  ansible.builtin.command: chdir={{ ansible_env.HOME }}/.dotfiles stow . -d . -t "{{ ansible_env.HOME }}"
+- name: Check for dotfiles checkout on Omarchy
+  ansible.builtin.stat:
+    path: "{{ ansible_facts['env']['HOME'] }}/.dotfiles"
+  register: dotfiles_checkout
+  check_mode: false
+  when: is_omarchy | bool
+
+- name: Check Omarchy configs before stowing
+  ansible.builtin.stat:
+    path: "{{ item }}"
+    follow: false
+  loop:
+    - "{{ ansible_facts['env']['HOME'] }}/.config/starship.toml"
+    - "{{ ansible_facts['env']['HOME'] }}/.config/nvim"
+    - "{{ ansible_facts['env']['HOME'] }}/.config/tmux"
+    - "{{ ansible_facts['env']['HOME'] }}/.config/git"
+  register: omarchy_configs
+  when: is_omarchy | bool
+
+- name: Back up Omarchy configs before stowing
+  ansible.builtin.command:
+    argv: [mv, --no-clobber, "{{ item.item }}", "{{ item.item }}.bak"]
+  args:
+    creates: "{{ item.item }}.bak"
+  loop: "{{ omarchy_configs.results }}"
+  when:
+    - is_omarchy | bool
+    - item.stat.exists
+    - not item.stat.islnk
+
+- name: Stow dotfiles on Omarchy
+  ansible.builtin.command:
+    argv: "{{ ['stow'] + (['--simulate'] if ansible_check_mode else []) + dotfiles_stow_args }}"
+    chdir: "{{ ansible_facts['env']['HOME'] }}/.dotfiles"
+  vars:
+    dotfiles_stow_args:
+      - --no-folding
+      - '--ignore=(^|/)\.bashrc$'
+      - '--ignore=(^|/)\.config/btop($|/)'
+      - '--ignore=(^|/)\.config/mise/config\.toml$'
+      - '--ignore=(^|/)\.config/ghostty($|/)'
+      - '--ignore=(^|/)\.config/kitty($|/)'
+      - '--ignore=(^|/)\.config/alacritty($|/)'
+      - '--ignore=(^|/)\.config/tmux/plugins($|/)'
+      - '--ignore=^/?mise\.toml$'
+      - '--ignore=^/?mise\.toml\.example$'
+      - '--ignore=^/?mise\.local\.toml\.example$'
+      - .
+      - -d
+      - .
+      - -t
+      - "{{ ansible_facts['env']['HOME'] }}"
+  check_mode: false
+  changed_when: not ansible_check_mode
+  when:
+    - is_omarchy | bool
+    - not ansible_check_mode or dotfiles_checkout.stat.exists
+
+- name: Clone TPM on Omarchy
+  ansible.builtin.git:
+    repo: https://github.com/tmux-plugins/tpm
+    dest: "{{ ansible_facts['env']['HOME'] }}/.config/tmux/plugins/tpm"
+    version: v3.1.0
+    depth: 1
+    update: false
+  when: is_omarchy | bool
+
+- name: Install tmux plugins on Omarchy
+  ansible.builtin.command: "{{ ansible_facts['env']['HOME'] }}/.config/tmux/plugins/tpm/bin/install_plugins"
+  args:
+    creates: "{{ ansible_facts['env']['HOME'] }}/.config/tmux/plugins/catppuccin-tmux"
+  when: is_omarchy | bool
+
+- name: Stow dotfiles
+  ansible.builtin.command: chdir={{ ansible_facts['env']['HOME'] }}/.dotfiles stow . -d . -t "{{ ansible_facts['env']['HOME'] }}"
+  when: not (is_omarchy | bool)
 
 - name: Create sudoers drop-in for admin_flag (Linux)
   become: true
@@ -21,7 +107,7 @@
     path: /etc/sudoers.d/disable_admin_flag
     state: touch
     mode: "644"
-  when: is_linux | bool
+  when: is_linux | bool and not (is_arch | bool)
 
 - name: Disable admin_flag in sudoers (Linux)
   become: true
@@ -31,4 +117,4 @@
     insertafter: EOF
     block: |
       Defaults !admin_flag
-  when: is_linux | bool
+  when: is_linux | bool and not (is_arch | bool)

@@ -4,18 +4,18 @@
   ansible.builtin.file:
     path: "{{ item }}"
     state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
+    owner: "{{ ansible_user | default(me) }}"
+    group: "{{ ansible_user | default(me) }}"
     mode: "0755"
-    recurse: true
+    recurse: "{{ not (is_omarchy | bool) }}"
   loop:
-    - "{{ ansible_env.HOME }}/code"
-    - "{{ ansible_env.XDG_CONFIG_HOME }}"
-    - "{{ ansible_env.XDG_DATA_HOME }}"
-    - "{{ ansible_env.XDG_CACHE_HOME }}"
-    - "{{ ansible_env.XDG_STATE_HOME }}"
-    - "{{ ansible_env.HOME }}/.local/bin"
-    - "{{ ansible_env.XDG_STATE_HOME }}/zsh"
+    - "{{ ansible_facts['env']['HOME'] }}/code"
+    - "{{ ansible_facts['env']['XDG_CONFIG_HOME'] }}"
+    - "{{ ansible_facts['env']['XDG_DATA_HOME'] }}"
+    - "{{ ansible_facts['env']['XDG_CACHE_HOME'] }}"
+    - "{{ ansible_facts['env']['XDG_STATE_HOME'] }}"
+    - "{{ ansible_facts['env']['HOME'] }}/.local/bin"
+    - "{{ ansible_facts['env']['XDG_STATE_HOME'] }}/zsh"
   tags:
     - core
 
@@ -24,21 +24,21 @@
   ansible.builtin.file:
     path: "/opt"
     state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
+    owner: "{{ ansible_user | default(me) }}"
+    group: "{{ ansible_user | default(me) }}"
     mode: "0755"
     recurse: true
-  when: is_linux | bool
+  when: is_linux | bool and not (is_omarchy | bool)
   tags:
     - core
 
-- name: "{{ ansible_env.HOME }}/setup"
+- name: "{{ ansible_facts['env']['HOME'] }}/setup"
   become: true
   ansible.builtin.file:
     state: directory
-    owner: "{{ ansible_user }}"
-    group: "{{ ansible_user }}"
-    path: "{{ ansible_env.HOME }}/setup"
+    owner: "{{ ansible_user | default(me) }}"
+    group: "{{ ansible_user | default(me) }}"
+    path: "{{ ansible_facts['env']['HOME'] }}/setup"
     recurse: true
   tags:
     - core
