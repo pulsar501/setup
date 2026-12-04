@@ -41,6 +41,7 @@
       - deno
       - bun
       - pnpm
+      - nvm
     state: present
   tags: ["homebrew", "node"]
 
